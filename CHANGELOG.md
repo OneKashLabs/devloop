@@ -65,6 +65,12 @@ one-file fixes paid for a full plan review.
 - **Review of any diff** with no tracker, against a stated request.
 
 ### Changed
+- **The plugin lives in `plugins/devloop/`.** Skills, agents, manifests,
+  README, licence and privacy policy moved there; both marketplaces now
+  install that folder, so repo-only files (`validate.sh`, CI, `AGENTS.md`,
+  `examples/`) no longer ship with the plugin. Install commands are
+  unchanged. To vendor, copy `skills/` and `agents/` from the new path.
+  The manifest descriptions now name Claude Code and Codex.
 - **Six-concern checklist** shared by both reviewers, each check under one
   concern: completeness, correctness, regression, robustness, blindspots,
   maintainability. `review-plan` adds TDD quality. The cleanup lens gains a

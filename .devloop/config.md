@@ -101,7 +101,8 @@ v3.2.0: conventions faults block the code review gate
 ```
 
 - Stage only the files you changed. Never `git add .` or `git add -A`.
-- Bump `.claude-plugin/plugin.json` and `.codex-plugin/plugin.json` in the same
+- Bump `plugins/devloop/.claude-plugin/plugin.json` and
+  `plugins/devloop/.codex-plugin/plugin.json` in the same
   commit. A version present in only one manifest is a defect.
 - Tag at finalization, not per commit. Prefer folding follow-up changes into
   the current unreleased version and force-moving its tag over cutting a new
@@ -121,7 +122,8 @@ v3.2.0: conventions faults block the code review gate
 
 ```text
 CHANGELOG.md      # one section per release, user-visible changes
-README.md         # install, the loop, the config convention
+plugins/devloop/README.md  # install, the loop, the config convention (directory listing)
+README.md         # short repository landing page; points at the plugin README
 examples/<stack>/ # published example configs users copy into .devloop/
 .local-docs/      # working notes, specs, eval artifacts (gitignored)
 ```

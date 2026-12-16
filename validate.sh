@@ -7,7 +7,12 @@
 # Exit code: 0 = all checks pass, 1 = failures found
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-cd "$SCRIPT_DIR"
+# The plugin lives in plugins/devloop/ (the folder the plugin directory
+# installs); repo-only files (marketplaces, examples, .devloop/, AGENTS.md,
+# CHANGELOG) stay at the root. Plugin paths below are relative to the plugin
+# folder; root paths go through $R.
+cd "$SCRIPT_DIR/plugins/devloop"
+R="../.."
 
 PASS=0
 FAIL=0
@@ -114,6 +119,7 @@ check_links_in() {
 }
 
 check_links_in "README.md"
+check_links_in "$R/README.md"
 check_links_in "skills/implement/SKILL.md"
 check_links_in "skills/plan/SKILL.md"
 check_links_in "skills/spec/SKILL.md"
@@ -225,7 +231,7 @@ fi
 # Marketplace catalogs (both harnesses) exist, are valid JSON, and list devloop.
 # `plugin install` pulls from a marketplace, so a bare plugin.json is not
 # installable on its own.
-for mpfile in ".claude-plugin/marketplace.json" ".agents/plugins/marketplace.json"; do
+for mpfile in "$R/.claude-plugin/marketplace.json" "$R/.agents/plugins/marketplace.json"; do
     if [[ ! -f "$mpfile" ]]; then
         fail "$mpfile missing (needed for plugin install)"
     elif python3 -c "import json,sys; d=json.load(open('$mpfile')); sys.exit(0 if any(p.get('name')=='devloop' for p in d.get('plugins',[])) else 1)" 2>/dev/null; then
@@ -234,6 +240,29 @@ for mpfile in ".claude-plugin/marketplace.json" ".agents/plugins/marketplace.jso
         fail "$mpfile must be valid JSON and list a plugin named devloop"
     fi
 done
+
+# Both marketplaces install the plugin folder, not the repo root, so the
+# repo-only files never reach users or the plugin directory.
+if python3 -c "import json,sys; d=json.load(open('$R/.claude-plugin/marketplace.json')); p=[x for x in d['plugins'] if x['name']=='devloop'][0]; sys.exit(0 if p['source']=='./plugins/devloop' else 1)" 2>/dev/null; then
+    pass "Claude marketplace source is ./plugins/devloop"
+else
+    fail "Claude marketplace source must be ./plugins/devloop"
+fi
+if python3 -c "import json,sys; d=json.load(open('$R/.agents/plugins/marketplace.json')); s=[x for x in d['plugins'] if x['name']=='devloop'][0]['source']; sys.exit(0 if s.get('source')=='git-subdir' and s.get('path')=='./plugins/devloop' else 1)" 2>/dev/null; then
+    pass "Codex marketplace source is git-subdir ./plugins/devloop"
+else
+    fail "Codex marketplace source must be git-subdir with path ./plugins/devloop"
+fi
+
+# The plugin directory accepts only Markdown, text, JSON and images from an
+# unverified publisher, and rejects scripts and agent rules files (AGENTS.md,
+# CLAUDE.md). Keep those at the repo root, outside the plugin folder.
+bad_plugin_files="$(find . -type f ! -name '*.md' ! -name '*.json' ! -name '*.png' ! -name LICENSE; grep -rlI '^#!' . ; find . -type f \( -iname 'agents.md' -o -iname 'claude.md' -o -iname 'claude.local.md' \))"
+if [[ -z "$bad_plugin_files" ]]; then
+    pass "Plugin folder holds only Markdown, JSON, PNG and LICENSE files"
+else
+    fail "Plugin folder holds files the plugin directory rejects: $(echo $bad_plugin_files)"
+fi
 
 # ─────────────────────────────────────────────
 section "5. Skill phases are sequential (spec 1-5, plan 1-5, implement 1-3)"
@@ -411,7 +440,7 @@ implement_sections=(
     "Documentation Location"
 )
 
-for cfg in examples/*/config.md; do
+for cfg in "$R"/examples/*/config.md; do
     stack="$(basename "$(dirname "$cfg")")"
     for section_name in "${implement_sections[@]}"; do
         if grep -q "$section_name" "$cfg"; then
@@ -429,7 +458,7 @@ spec_sections=(
     "Quality Standards"
 )
 
-for cfg in examples/*/domain.md; do
+for cfg in "$R"/examples/*/domain.md; do
     stack="$(basename "$(dirname "$cfg")")"
     for section_name in "${spec_sections[@]}"; do
         if grep -q "$section_name" "$cfg"; then
@@ -603,7 +632,7 @@ section "16. No em or en dashes in published files"
 # Scan every published markdown file (core skill/agent prose plus the
 # top-level docs). docs/ is not part of the release, so it is out of scope.
 # (Arrows U+2192 are used deliberately and are not flagged.)
-em_dash_files=("${core_files[@]}" "README.md" "CHANGELOG.md" "PRIVACY.md" "AGENTS.md" ".devloop/config.md" ".devloop/domain.md" examples/*/config.md examples/*/domain.md)
+em_dash_files=("${core_files[@]}" "README.md" "PRIVACY.md" "$R/README.md" "$R/CHANGELOG.md" "$R/AGENTS.md" "$R/.devloop/config.md" "$R/.devloop/domain.md" "$R"/examples/*/config.md "$R"/examples/*/domain.md)
 
 em_dash_found=false
 for file in "${em_dash_files[@]}"; do
@@ -682,7 +711,7 @@ section "19. devloop dogfoods its own config convention"
 # carry the same schema the examples do. Without them review-impl's conventions
 # angle has nothing to read when it reviews a devloop diff, which is how the
 # gap was found in the first place.
-for own_cfg in ".devloop/config.md" ".devloop/domain.md"; do
+for own_cfg in "$R/.devloop/config.md" "$R/.devloop/domain.md"; do
     if [[ -f "$own_cfg" ]]; then
         pass "$own_cfg exists (repo dogfoods the convention it ships)"
     else
@@ -692,9 +721,9 @@ done
 
 # Reuse section 9's heading lists rather than restating them, the same
 # single-canonical-source rule this repo asks of its own docs.
-if [[ -f ".devloop/config.md" ]]; then
+if [[ -f "$R/.devloop/config.md" ]]; then
     for section_name in "${implement_sections[@]}"; do
-        if grep -q "$section_name" ".devloop/config.md"; then
+        if grep -q "$section_name" "$R/.devloop/config.md"; then
             pass ".devloop/config.md has \"$section_name\""
         else
             fail ".devloop/config.md missing \"$section_name\""
@@ -702,9 +731,9 @@ if [[ -f ".devloop/config.md" ]]; then
     done
 fi
 
-if [[ -f ".devloop/domain.md" ]]; then
+if [[ -f "$R/.devloop/domain.md" ]]; then
     for section_name in "${spec_sections[@]}"; do
-        if grep -q "$section_name" ".devloop/domain.md"; then
+        if grep -q "$section_name" "$R/.devloop/domain.md"; then
             pass ".devloop/domain.md has \"$section_name\""
         else
             fail ".devloop/domain.md missing \"$section_name\""
@@ -715,9 +744,9 @@ fi
 # The root project-rules file is what review-impl's conventions angle reads
 # first, and it is the harness-native one (both Claude Code and Codex pick it
 # up). It must point at config.md so the rules keep one canonical home.
-if [[ -f "AGENTS.md" ]]; then
+if [[ -f "$R/AGENTS.md" ]]; then
     pass "AGENTS.md exists (harness-native project rules)"
-    if grep -q "\.devloop/config\.md" "AGENTS.md"; then
+    if grep -q "\.devloop/config\.md" "$R/AGENTS.md"; then
         pass "AGENTS.md points at .devloop/config.md (rules have one home)"
     else
         fail "AGENTS.md must point at .devloop/config.md so the rules are not duplicated"
@@ -727,7 +756,7 @@ else
 fi
 
 # The committed config is only reachable if .gitignore un-ignores it.
-if grep -q '^!\.devloop/config\.md' .gitignore && grep -q '^!\.devloop/domain\.md' .gitignore; then
+if grep -q '^!\.devloop/config\.md' "$R/.gitignore" && grep -q '^!\.devloop/domain\.md' "$R/.gitignore"; then
     pass ".gitignore un-ignores .devloop/config.md and domain.md"
 else
     fail ".gitignore must un-ignore .devloop/config.md and .devloop/domain.md (trackers stay ignored)"
@@ -941,7 +970,7 @@ if has_text agents/review-impl.md "review is expected and is not a finding"; the
 else
     fail "review-impl.md must say an empty quality_verification during the gate is not a finding (it is written after the gate)"
 fi
-for ex in README.md .devloop/config.md examples/*/config.md; do
+for ex in README.md "$R/.devloop/config.md" "$R"/examples/*/config.md; do
     if grep -q "Pre-review checks" "$ex" && grep -q "done-trackers" "$ex"; then
         pass "$ex shows the pre-review checks and done-trackers forms"
     else
@@ -963,7 +992,7 @@ else
 fi
 # The recipe is read from Build & Test Commands, so a config that puts it
 # elsewhere teaches a placement the rule doesn't look at.
-for ex in .devloop/config.md examples/*/config.md; do
+for ex in "$R/.devloop/config.md" "$R"/examples/*/config.md; do
     if awk '/^## /{inb=($0 ~ /^## Build & Test Commands/)} inb && /\*\*Verify recipe\*\*/{f=1} END{exit !f}' "$ex"; then
         pass "$ex puts the Verify recipe under Build & Test Commands"
     else
