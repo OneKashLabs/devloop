@@ -16,19 +16,47 @@ and autonomy settings. The site is https://devloop.onekash.org.
 
 ## Install
 
-Claude Code:
+**Plugin directory.** Once devloop is live in Claude's plugin directory, add
+it from there.
+
+**Claude Code marketplace.**
 
 ```
 /plugin marketplace add OneKashLabs/devloop
 /plugin install devloop@onekashlabs
 ```
 
-Codex:
+Claude Code auto-discovers the three skills and two agents under
+`plugins/devloop/`; the manifest is `plugins/devloop/.claude-plugin/plugin.json`.
+To vendor the plugin instead, copy `plugins/devloop/skills/` and
+`plugins/devloop/agents/` into your project's `.claude/` directory.
+
+**Codex.**
 
 ```
 codex plugin marketplace add OneKashLabs/devloop
 codex plugin add devloop@onekashlabs
 ```
+
+Codex reads `plugins/devloop/.codex-plugin/plugin.json` and its own catalog
+(`.agents/plugins/marketplace.json`). Both harnesses use the same three
+skills. A Codex plugin carries skills, MCP servers, assets and hooks but not
+agents (Codex custom agents are TOML files in `.codex/agents/`), so the two
+review agents ship as prompt files: the skills spawn them as subagents where
+the harness supports delegation, and otherwise fall back to the in-context
+self-check the gates document.
+
+**Other Agent Plugins clients.** `plugins/devloop/plugin.json` is in the
+vendor-neutral [Agent Plugins](https://agent-plugins.org) 1.0.0 format, so
+the three skills install on clients that support the standard (Kiro, for
+one, has [announced support](https://kiro.dev/blog/powers-supports-plugins/)).
+Clients that support subagent delegation get the isolated-context review;
+the rest degrade to the self-check, the same as Codex.
+
+**Optional: rung.** [rung](https://github.com/rung-dev/rung) records whether
+checks really ran (see the plugin README). It is a separate
+`pip install rung-ai` CLI or GitHub Action: wrap the regression run in
+`rung run --rung 1` and gate CI on `rung gate` (exit `0` is the only pass).
 
 ## Repository layout
 

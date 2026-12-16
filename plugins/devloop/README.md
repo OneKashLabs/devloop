@@ -43,7 +43,7 @@ use `review-impl` lenses): [CHANGELOG.md](https://github.com/OneKashLabs/devloop
 ## Ad-hoc prompting vs devloop
 
 Ad-hoc prompting means a run of prompts, perhaps plan mode, and a
-`CLAUDE.md` or `AGENTS.md` for the project's rules. It leaves the steps
+rules file for the project. It leaves the steps
 around the code to you:
 
 - Requirements and design get settled while the code is being written.
@@ -85,7 +85,7 @@ around the code to you:
 The loop is not strictly linear. If an `/implement` review finding
 invalidates the plan itself (a chunk's whole approach is wrong, or the
 review surfaces work no chunk covers), `/implement` converges: it appends
-corrective chunks to the tracker, re-runs the plan-review gate by spawning
+corrective chunks to the tracker, re-runs the plan-review gate by running
 the `review-plan` agent in-session (not by re-invoking `/plan`, which would
 regenerate the tracker), and builds them once that gate passes. By default
 this runs without asking, at most as many times per session as the review
@@ -100,8 +100,8 @@ harnesses. It also means you start each of the three commands yourself: a
 skill can't call another skill, and coupling them into one agent would tie
 the loop to a single harness.
 
-The gates depend on spawning those agents. On a harness with no subagent
-capability at all, each gate degrades to an in-context self-check and
+The gates depend on running those agents in their own context. On a harness
+that can't do that, each gate degrades to an in-context self-check and
 loses the author-evaluator isolation; the skills state this at each gate.
 
 ## What's included
@@ -137,7 +137,7 @@ context, read-only, through three lenses:
   maintainability (stale docs, hard-coded environment values, dependency
   and versioning rules, error messages).
 - **Conventions** (runs in every lens): reads the project's own rules
-  file (`CLAUDE.md`/`AGENTS.md`) and `.devloop/config.md` at runtime and
+  file and `.devloop/config.md` at runtime and
   flags only rules it can quote. A quotable violation with a real fault
   (security, data loss, a broken documented invariant, a robustness gap)
   fails the gate like a correctness bug; a pure style violation stays
@@ -172,50 +172,19 @@ had got past an earlier review; results and limits are in CHANGELOG 4.0.0.
 
 ## Install
 
-**Claude Code.** Install from the marketplace:
+Add devloop from the plugin directory. It works in Claude Code and Codex, on
+a code repository with tests. For the marketplace, Codex, vendoring and
+other clients, see the
+[repository README](https://github.com/OneKashLabs/devloop#install).
 
-```
-/plugin marketplace add OneKashLabs/devloop
-/plugin install devloop@onekashlabs
-```
-
-Claude Code auto-discovers the three skills (`skills/`) and two agents
-(`agents/`); the manifest is `.claude-plugin/plugin.json`. To vendor the
-plugin instead, copy `skills/` and `agents/` (under `plugins/devloop/` in
-the repository) into your project's `.claude/` directory.
-
-**Codex.** Install from the same marketplace:
-
-```
-codex plugin marketplace add OneKashLabs/devloop
-codex plugin add devloop@onekashlabs
-```
-
-Codex reads `.codex-plugin/plugin.json` and its own catalog
-(`.agents/plugins/marketplace.json` at the repository root). Both harnesses use the same three
-skills. A Codex plugin carries skills, MCP servers, assets and hooks but
-not agents (Codex custom agents are TOML files in `.codex/agents/`), so the
-two review agents under `agents/` ship as prompt files: the skills spawn
-them as subagents where the harness supports delegation, and otherwise
-fall back to the in-context self-check the gates document.
-
-**Other Agent Plugins clients.** The repo root also carries a `plugin.json`
-in the vendor-neutral [Agent Plugins](https://agent-plugins.org) 1.0.0 format,
-validated against the published schema, so the three skills install on
-clients that support the standard (Kiro, for one, has [announced
-support](https://kiro.dev/blog/powers-supports-plugins/)). Clients that support
-subagent delegation get the isolated-context review; the rest degrade to the
-self-check, the same as Codex. Claude Code and Codex read their own manifests
-and ignore this one.
-
-Then give the loop project context in a `.devloop/` directory at your
+To give the loop project context, add a `.devloop/` directory at your
 project root:
 
 ```
 .devloop/
   config.md    # engineering: build/test/lint, architecture, standards,
                #   blindspots, commit conventions, and the spec/tracker
-               #   directory settings. Read by /plan, /implement,
+               #   directory options. Read by /plan, /implement,
                #   review-plan, review-impl, and /spec (which
                #   reads the spec-directory setting from here).
   domain.md    # domain context, architecture overview, domain-specific
@@ -268,7 +237,7 @@ fix attempt), are in
 [review-and-finish.md](skills/implement/references/review-and-finish.md)
 §Autonomy.
 
-Three more optional settings, all shown in the examples: a
+Three more optional entries, all shown in the examples: a
 `Pre-review checks` list under Build & Test Commands (lint or static checks
 `/implement` runs and fixes before the code review), a `Verify recipe` list
 (how to build, launch and drive the project to see a change working before
@@ -288,11 +257,9 @@ real surface (not only an isolated test or a reading of the code) and
 whether an independent context ran it, then gates on that record. Its
 record of each check lets anyone re-check the TDD green step.
 
-rung is optional and not bundled. devloop ships only markdown and
-a bash validator, with no runtime dependencies; rung is a separate
-`pip install rung-ai` CLI (or GitHub Action). To use it, wrap the
-regression run in `rung run --rung 1` and gate CI on `rung gate`
-(exit `0` is the only pass). Keep it out of the core loop unless you want
+rung is optional and not bundled. devloop ships only Markdown, with no
+runtime dependencies; rung is a separate tool, and its README covers setup.
+Keep it out of the core loop unless you want
 CI-enforceable proof that the checks were real.
 
 ## Related work
@@ -318,7 +285,7 @@ that devloop uses but does not own:
 | Documentation | the maintainability checks, and post-implementation docs |
 | Build, test and run commands (developer experience) | your `.devloop/config.md` |
 | Source control and commit rules | your config's commit conventions and finish steps |
-| CI, deployment, monitoring, incident response | your CI and harness (managed settings, hooks) |
+| CI, deployment, monitoring, incident response | your CI and harness configuration |
 | Team process (planning, retrospectives, feedback) | your team |
 
 The grouping of non-functional requirements in `/spec` follows Microsoft's
