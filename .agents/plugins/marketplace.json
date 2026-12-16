@@ -11,7 +11,7 @@
         "url": "https://github.com/OneKashLabs/devloop.git"
       },
       "category": "Productivity",
-      "description": "Spec, plan, implement, review: a test-driven development loop for AI coding agents. /spec clarifies what to build and validates the spec. /plan decides how, then runs a plan review and a checkpoint. /implement builds with TDD, then runs a code review (conformance, correctness and cleanup lenses) and a checkpoint, and re-runs the plan review when a finding shows the plan was wrong.",
+      "description": "Spec, plan, implement, review: a test-driven development loop for Claude Code and Codex. /spec clarifies what to build and validates the spec. /plan decides how, then runs a plan review and a checkpoint. /implement builds with TDD, then runs a code review (conformance, correctness and cleanup lenses) and a checkpoint, and re-runs the plan review when a finding shows the plan was wrong.",
       "policy": {
         "installation": "AVAILABLE"
       }
